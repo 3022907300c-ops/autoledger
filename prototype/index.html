@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AutoLedger 自动记账 · 交互原型</title>
+<style>
+  :root{
+    --green:#2E7D6B; --green-d:#245f52; --green-l:#E8F3EF;
+    --red:#D64545; --bg:#F7F6F3; --card:#FFFFFF; --ink:#1F2421; --gray:#8A938E;
+    --line:#ECEDEA; --shadow:0 18px 50px rgba(30,50,40,.16);
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    background:radial-gradient(circle at 20% 10%,#eef3f0 0%,#dfe7e2 60%,#d6ded9 100%);
+    min-height:100vh;display:flex;align-items:center;justify-content:center;gap:56px;
+    padding:40px 24px;color:var(--ink);
+  }
+  .intro{max-width:360px;flex-shrink:0}
+  .intro .badge{display:inline-block;background:var(--green);color:#fff;font-size:12px;
+    padding:6px 14px;border-radius:20px;letter-spacing:.5px;margin-bottom:20px}
+  .intro h1{font-size:34px;line-height:1.25;margin-bottom:16px;letter-spacing:-.5px}
+  .intro h1 span{color:var(--green)}
+  .intro p{color:#5b675f;font-size:14px;line-height:1.8;margin-bottom:26px}
+  .intro ul{list-style:none;display:flex;flex-direction:column;gap:12px}
+  .intro li{display:flex;gap:10px;align-items:flex-start;font-size:13px;color:#45524a;line-height:1.5}
+  .intro li .dot{width:20px;height:20px;border-radius:50%;background:var(--green-l);
+    color:var(--green);display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0;font-weight:bold}
+  .intro .hint{margin-top:28px;font-size:12px;color:#89948d;border-left:3px solid var(--green);padding-left:12px;line-height:1.7}
+
+  /* 手机 */
+  .phone{
+    width:390px;height:800px;background:#111;border-radius:52px;padding:11px;
+    box-shadow:var(--shadow);position:relative;flex-shrink:0;
+  }
+  .screen{
+    width:100%;height:100%;background:var(--bg);border-radius:42px;overflow:hidden;
+    position:relative;display:flex;flex-direction:column;
+  }
+  .statusbar{height:44px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;
+    padding:0 26px;font-size:13px;font-weight:600;color:var(--ink);background:transparent;z-index:5}
+  .statusbar .notch{position:absolute;top:0;left:50%;transform:translateX(-50%);width:150px;height:30px;
+    background:#111;border-radius:0 0 18px 18px}
+  .appbody{flex:1;overflow-y:auto;overflow-x:hidden;scrollbar-width:none}
+  .appbody::-webkit-scrollbar{display:none}
+  .page{display:none;min-height:100%;animation:fade .35s ease}
+  .page.active{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+  /* 底部导航 */
+  .tabbar{height:78px;flex-shrink:0;background:#fff;border-top:1px solid var(--line);
+    display:flex;justify-content:space-around;align-items:flex-start;padding-top:10px;z-index:5}
+  .tab{display:flex;flex-direction:column;align-items:center;gap:4px;color:#a7afa9;font-size:11px;cursor:pointer;width:70px}
+  .tab svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .tab.on{color:var(--green);font-weight:600}
+
+  /* 明细页 */
+  .summary{margin:6px 18px 0;background:linear-gradient(135deg,#2E7D6B,#245f52);border-radius:22px;
+    padding:22px;color:#fff;position:relative;overflow:hidden}
+  .summary::after{content:"";position:absolute;right:-30px;top:-40px;width:150px;height:150px;
+    border-radius:50%;background:rgba(255,255,255,.07)}
+  .summary .m{font-size:12px;opacity:.8}
+  .summary .lbl{font-size:12px;opacity:.85;margin-top:12px}
+  .summary .amt{font-size:36px;font-weight:700;margin-top:2px;letter-spacing:-1px}
+  .summary .row{display:flex;gap:22px;margin-top:14px;font-size:12px;opacity:.95}
+  .sect-title{padding:18px 20px 8px;font-weight:700;font-size:15px}
+  .tx{display:flex;align-items:center;padding:12px 20px;gap:13px;background:#fff}
+  .tx .ic{width:44px;height:44px;border-radius:14px;background:var(--green-l);color:var(--green);
+    display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:700;flex-shrink:0}
+  .tx .ic.inc{background:#FBEDED;color:var(--red)}
+  .tx .mid{flex:1;min-width:0}
+  .tx .mid .name{font-weight:600;font-size:14px;margin-bottom:3px}
+  .tx .mid .meta{font-size:11px;color:var(--gray);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tx .val{font-weight:700;font-size:15px}
+  .tx .val.inc{color:var(--red)}
+  .src{display:inline-block;font-size:10px;padding:1px 6px;border-radius:5px;margin-left:6px;vertical-align:middle}
+  .src.n{background:#E8F3EF;color:#2E7D6B}
+  .src.s{background:#EDEFFB;color:#5a63b5}
+  .src.m{background:#F3F1EC;color:#9a8b6b}
+  .empty{text-align:center;padding:60px 30px;color:var(--gray)}
+  .empty .big{font-size:44px;margin-bottom:12px}
+  .empty h3{color:var(--ink);font-size:16px;margin-bottom:8px}
+  .empty p{font-size:12px;line-height:1.7;margin-bottom:18px}
+
+  .fab{position:absolute;right:20px;bottom:96px;width:56px;height:56px;border-radius:50%;
+    background:var(--green);color:#fff;display:flex;align-items:center;justify-content:center;
+    font-size:30px;box-shadow:0 8px 20px rgba(46,125,107,.4);cursor:pointer;z-index:6;font-weight:300}
+
+  /* 统计页 */
+  .topbar{padding:8px 20px 14px;font-size:22px;font-weight:700}
+  .card{background:var(--card);border-radius:18px;margin:0 18px 16px;padding:18px;box-shadow:0 2px 10px rgba(30,50,40,.04)}
+  .card h4{font-size:14px;margin-bottom:16px}
+  .statrow{display:flex}
+  .stat{flex:1}
+  .stat .l{font-size:12px;color:var(--gray)}
+  .stat .v{font-size:22px;font-weight:700;margin-top:3px}
+  .stat.exp .v{color:var(--green)} .stat.inc .v{color:var(--red)}
+  .bars{display:flex;align-items:flex-end;gap:10px;height:150px;padding-top:10px}
+  .bar-col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:6px}
+  .bar{width:100%;border-radius:6px 6px 3px 3px;transition:height .5s ease}
+  .bar-col .bl{font-size:10px;color:var(--gray);white-space:nowrap}
+  .cat{display:flex;align-items:center;gap:10px;padding:8px 0;font-size:13px}
+  .cat .cdot{width:11px;height:11px;border-radius:3px;flex-shrink:0}
+  .cat .cn{flex:1} .cat .cv{font-weight:600}
+
+  /* 设置页 */
+  .setcard{background:#fff;border-radius:18px;margin:0 18px 16px;padding:16px 18px}
+  .setcard h4{font-size:13px;color:var(--gray);font-weight:600;margin-bottom:14px}
+  .setrow{display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--line)}
+  .setrow:last-child{border-bottom:none}
+  .setrow .t{font-size:14px}
+  .chip{font-size:11px;padding:4px 12px;border-radius:20px;background:var(--green-l);color:var(--green);font-weight:600}
+  .chip.off{background:#F2F3F1;color:#a0a7a1}
+  .btn{width:100%;padding:14px;border-radius:14px;border:none;font-size:14px;font-weight:600;cursor:pointer;margin-top:8px}
+  .btn.primary{background:var(--green);color:#fff}
+  .btn.danger{background:#FBEAEA;color:var(--red)}
+  .about{font-size:12px;color:var(--gray);line-height:1.8;padding:0 20px}
+
+  /* 引导页 */
+  .onboard{padding:0 26px;height:100%;overflow-y:auto;scrollbar-width:none}
+  .onboard::-webkit-scrollbar{display:none}
+  .ob-top{text-align:center;padding-top:30px;margin-bottom:24px}
+  .ob-logo{width:74px;height:74px;border-radius:22px;background:var(--green);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-size:38px;margin:0 auto 18px;font-weight:300}
+  .ob-top h2{font-size:23px;margin-bottom:10px}
+  .ob-top p{font-size:13px;color:var(--gray);line-height:1.7}
+  .promise{background:#fff;border-radius:18px;padding:18px;margin-bottom:18px}
+  .promise h4{font-size:14px;margin-bottom:14px}
+  .promise .pi{display:flex;gap:10px;align-items:flex-start;font-size:12.5px;color:#45524a;margin-bottom:11px;line-height:1.5}
+  .promise .pi:last-child{margin-bottom:0}
+  .promise .pi .ck{color:var(--green);font-weight:bold;font-size:15px}
+  .perm{background:#fff;border-radius:16px;padding:15px 16px;margin-bottom:12px;display:flex;gap:12px;align-items:center}
+  .perm .pi{width:40px;height:40px;border-radius:12px;background:var(--green-l);display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0}
+  .perm .pm{flex:1}
+  .perm .pm .pt{font-size:13.5px;font-weight:600;margin-bottom:3px}
+  .perm .pm .pd{font-size:11px;color:var(--gray);line-height:1.5}
+  .perm .pbtn{font-size:11px;padding:7px 12px;border-radius:18px;border:none;background:var(--green);color:#fff;font-weight:600;cursor:pointer;white-space:nowrap}
+  .perm .pbtn.done{background:var(--green-l);color:var(--green)}
+  .bigbtn{width:100%;padding:16px;border-radius:16px;border:none;background:var(--green);color:#fff;font-size:15px;font-weight:700;cursor:pointer;margin:10px 0 30px}
+
+  /* 弹窗 */
+  .modal-mask{position:absolute;inset:0;background:rgba(0,0,0,.45);z-index:20;display:none;align-items:flex-end;border-radius:42px}
+  .modal-mask.show{display:flex;animation:fade .25s ease}
+  .modal{background:#fff;width:100%;border-radius:24px 24px 42px 42px;padding:22px 22px 30px}
+  .modal h3{font-size:17px;margin-bottom:16px;text-align:center}
+  .seg{display:flex;background:var(--bg);border-radius:12px;padding:4px;margin-bottom:14px}
+  .seg button{flex:1;border:none;background:transparent;padding:9px;border-radius:9px;font-size:13px;cursor:pointer;font-weight:600;color:var(--gray)}
+  .seg button.on{background:#fff;color:var(--green);box-shadow:0 2px 8px rgba(0,0,0,.06)}
+  .modal input,.modal select{width:100%;padding:13px;border:1px solid var(--line);border-radius:12px;font-size:14px;margin-bottom:12px;background:#fff;font-family:inherit}
+  .modal .actions{display:flex;gap:10px;margin-top:6px}
+  .modal .actions button{flex:1;padding:13px;border-radius:12px;border:none;font-size:14px;font-weight:600;cursor:pointer}
+  .modal .actions .cancel{background:var(--bg);color:var(--gray)}
+  .modal .actions .save{background:var(--green);color:#fff}
+  .toast{position:absolute;bottom:100px;left:50%;transform:translateX(-50%) translateY(20px);background:rgba(31,36,33,.92);
+    color:#fff;padding:10px 18px;border-radius:24px;font-size:12px;z-index:30;opacity:0;transition:.3s;white-space:nowrap}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .reset{font-size:11px;color:#89948d;text-align:center;margin-top:6px;cursor:pointer;text-decoration:underline}
+</style>
+</head>
+<body>
+
+<div class="intro">
+  <span class="badge">ANDROID · 交互原型</span>
+  <h1>自动记账<br><span>用户同意后</span>自动入账</h1>
+  <p>通知监听为主、短信读取为辅、手动记账兜底。所有数据在设备本地解析与保存,不上传、不共享。点击右侧手机体验完整流程。</p>
+  <ul>
+    <li><span class="dot">1</span><div><b>披露先行</b>:先讲清读什么、存哪里,用户同意后才申请权限</div></li>
+    <li><span class="dot">2</span><div><b>自动入账</b>:支付通知/银行短信进入后自动解析金额与商户</div></li>
+    <li><span class="dot">3</span><div><b>拒绝可用</b>:不授权也能手动记账,随时可撤销并清除数据</div></li>
+  </ul>
+  <div class="hint">原型内的权限按钮为交互演示,不会调用真实系统权限。真实行为见 Android 项目源码与技术方案文档。</div>
+</div>
+
+<div class="phone">
+  <div class="screen">
+    <div class="statusbar">
+      <div class="notch"></div>
+      <span>9:41</span>
+      <span style="display:flex;gap:5px;align-items:center">
+        <svg width="16" height="12" viewBox="0 0 16 12"><path d="M1 9h2v3H1zM5 6h2v6H5zM9 3h2v9H9zM13 0h2v12h-2z" fill="#1F2421"/></svg>
+        <svg width="16" height="12" viewBox="0 0 16 12"><path d="M8 11l6-7a9 9 0 00-12 0z" fill="#1F2421"/></svg>
+        <svg width="22" height="12" viewBox="0 0 22 12"><rect x="0" y="1" width="18" height="10" rx="3" fill="none" stroke="#1F2421" stroke-width="1.3"/><rect x="1.5" y="2.5" width="14" height="7" rx="1.5" fill="#1F2421"/><rect x="19" y="4" width="2" height="4" rx="1" fill="#1F2421"/></svg>
+      </span>
+    </div>
+
+    <div class="appbody">
+      <!-- 引导页 -->
+      <div class="page active" id="p-onboard">
+        <div class="onboard">
+          <div class="ob-top">
+            <div class="ob-logo">¥</div>
+            <h2>你的数据，只属于你</h2>
+            <p>自动记账需要读取支付通知与银行短信,<br>我们向你郑重承诺:</p>
+          </div>
+          <div class="promise">
+            <h4>我们承诺</h4>
+            <div class="pi"><span class="ck">✓</span><span>仅在本地解析与保存,不上传任何通知或短信原文</span></div>
+            <div class="pi"><span class="ck">✓</span><span>只识别银行/支付机构来源,跳过私人号码与验证码</span></div>
+            <div class="pi"><span class="ck">✓</span><span>不用于广告,不与任何第三方共享</span></div>
+            <div class="pi"><span class="ck">✓</span><span>随时可撤销权限并删除所有数据</span></div>
+          </div>
+          <div class="perm">
+            <div class="pi">🔔</div>
+            <div class="pm"><div class="pt">读取支付通知(推荐)</div><div class="pd">识别微信/支付宝/银行到账通知自动入账</div></div>
+            <button class="pbtn" id="permNotif" onclick="grant('notif')">开启</button>
+          </div>
+          <div class="perm">
+            <div class="pi">💬</div>
+            <div class="pm"><div class="pt">读取交易短信(可选)</div><div class="pd">通知被屏蔽时兜底,仅解析银行短信号码</div></div>
+            <button class="pbtn" id="permSms" onclick="grant('sms')">开启</button>
+          </div>
+          <button class="bigbtn" onclick="enterApp()">我已了解,进入记账本</button>
+          <div class="reset" onclick="resetDemo()">重置演示</div>
+        </div>
+      </div>
+
+      <!-- 明细页 -->
+      <div class="page" id="p-home">
+        <div class="summary">
+          <div class="m">2026年12月</div>
+          <div class="lbl">本月支出</div>
+          <div class="amt" id="sumExpense">¥ 0.00</div>
+          <div class="row">
+            <span>收入 ¥<b id="sumIncome">0.00</b></span>
+            <span>结余 ¥<b id="sumBalance">0.00</b></span>
+          </div>
+        </div>
+        <div class="sect-title">流水明细</div>
+        <div id="txList"></div>
+      </div>
+      <div class="fab" id="fab" style="display:none" onclick="openModal()">+</div>
+
+      <!-- 统计页 -->
+      <div class="page" id="p-stats">
+        <div class="topbar">统计</div>
+        <div class="card">
+          <h4>本月收支</h4>
+          <div class="statrow">
+            <div class="stat exp"><div class="l">支出</div><div class="v" id="stExp">¥0</div></div>
+            <div class="stat inc"><div class="l">收入</div><div class="v" id="stInc">¥0</div></div>
+          </div>
+        </div>
+        <div class="card">
+          <h4>分类支出</h4>
+          <div class="bars" id="bars"></div>
+        </div>
+        <div class="card">
+          <h4>分类明细</h4>
+          <div id="catList"></div>
+        </div>
+      </div>
+
+      <!-- 设置页 -->
+      <div class="page" id="p-settings">
+        <div class="topbar">设置与隐私</div>
+        <div class="setcard">
+          <h4>自动读取权限</h4>
+          <div class="setrow"><span class="t">支付通知读取</span><span class="chip" id="setNotif">已开启</span></div>
+          <div class="setrow"><span class="t">交易短信读取</span><span class="chip" id="setSms">已开启</span></div>
+          <button class="btn primary" onclick="goTab('onboard')">前往权限设置</button>
+        </div>
+        <div class="setcard">
+          <h4>数据管理</h4>
+          <div class="about" style="padding:0 0 8px">所有数据仅保存在本机,卸载应用即被清除。</div>
+          <button class="btn danger" onclick="clearData()">清除所有记账数据</button>
+        </div>
+        <div class="about">
+          <b style="color:var(--ink)">AutoLedger v1.0.0</b><br><br>
+          遵循数据最小化原则:不上传、不共享、不用于广告。短信权限遵循 Google Play"借助短信进行的资金管理"例外,本地解析后立即丢弃原文。
+        </div>
+      </div>
+    </div>
+
+    <!-- 底部导航 -->
+    <div class="tabbar" id="tabbar" style="display:none">
+      <div class="tab on" data-tab="home" onclick="goTab('home')">
+        <svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg><span>明细</span>
+      </div>
+      <div class="tab" data-tab="stats" onclick="goTab('stats')">
+        <svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>统计</span>
+      </div>
+      <div class="tab" data-tab="settings" onclick="goTab('settings')">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 00-1.9-.3 1.7 1.7 0 00-1 1.6V21h-4v-.1a1.7 1.7 0 00-1-1.6 1.7 1.7 0 00-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 00.3-1.9 1.7 1.7 0 00-1.6-1H3v-4h.1a1.7 1.7 0 001.6-1 1.7 1.7 0 00-.3-1.9L4.2 7 7 4.2l.1.1a1.7 1.7 0 001.9.3 1.7 1.7 0 001-1.6V3h4v.1a1.7 1.7 0 001 1.6 1.7 1.7 0 001.9-.3l.1-.1L19.8 7l-.1.1a1.7 1.7 0 00-.3 1.9 1.7 1.7 0 001.6 1H21v4h-.1a1.7 1.7 0 00-1.5 1z"/></svg><span>设置</span>
+      </div>
+    </div>
+
+    <!-- 记账弹窗 -->
+    <div class="modal-mask" id="modal">
+      <div class="modal">
+        <h3>记一笔</h3>
+        <div class="seg"><button class="on" id="segExp" onclick="setType(0)">支出</button><button id="segInc" onclick="setType(1)">收入</button></div>
+        <input id="inAmount" type="number" placeholder="金额 ¥" step="0.01">
+        <input id="inMerchant" type="text" placeholder="商户 / 说明">
+        <select id="inCat">
+          <option>餐饮</option><option>购物</option><option>交通</option><option>生活缴费</option>
+          <option>娱乐</option><option>医疗</option><option>教育</option><option>金融</option><option>其他</option>
+        </select>
+        <div class="actions"><button class="cancel" onclick="closeModal()">取消</button><button class="save" onclick="saveTx()">保存</button></div>
+      </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+  </div>
+</div>
+
+<script>
+  const ICONS={餐饮:"🍜",购物:"🛍",交通:"🚕",生活缴费:"💡",娱乐:"🎬",医疗:"💊",教育:"📚",金融:"💳",其他:"📦",收入:"💰"};
+  const COLORS={"餐饮":"#2E7D6B","购物":"#E57373","交通":"#FFB74D","生活缴费":"#7986CB","娱乐":"#4DB6AC","其他":"#A1887F"};
+  let grants={notif:false,sms:false};
+  let entered=false, curType=0;
+  let txs=[
+    {name:"美团外卖",cat:"餐饮",amt:32.50,type:0,src:"n",t:"今天 12:24"},
+    {name:"京东商城",cat:"购物",amt:128.00,type:0,src:"s",t:"今天 09:10"},
+    {name:"滴滴出行",cat:"交通",amt:26.00,type:0,src:"n",t:"昨天 18:42"},
+    {name:"工资到账",cat:"收入",amt:5200.00,type:1,src:"s",t:"12月15日"},
+    {name:"瑞幸咖啡",cat:"餐饮",amt:19.90,type:0,src:"n",t:"12月14日"},
+    {name:"盒马鲜生",cat:"购物",amt:268.00,type:0,src:"m",t:"12月13日"}
+  ];
+
+  function grant(k){
+    grants[k]=true;
+    const b=document.getElementById(k==='notif'?'permNotif':'permSms');
+    b.textContent='✓ 已开启'; b.classList.add('done');
+    toast(k==='notif'?'支付通知读取已开启（演示）':'交易短信读取已开启（演示）');
+    syncSettings();
+  }
+  function enterApp(){
+    entered=true;
+    document.getElementById('tabbar').style.display='flex';
+    document.getElementById('fab').style.display='flex';
+    goTab('home');
+  }
+  function goTab(tab){
+    document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+    const map={home:'p-home',stats:'p-stats',settings:'p-settings',onboard:'p-onboard'};
+    document.getElementById(map[tab]).classList.add('active');
+    document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.tab===tab));
+    document.getElementById('tabbar').style.display = tab==='onboard'?'none':'flex';
+    document.getElementById('fab').style.display = tab==='home'?'flex':'none';
+    if(tab==='home') renderHome();
+    if(tab==='stats') renderStats();
+    if(tab==='settings') syncSettings();
+  }
+  function syncSettings(){
+    const n=document.getElementById('setNotif'),s=document.getElementById('setSms');
+    n.textContent=grants.notif?'已开启':'未开启'; n.classList.toggle('off',!grants.notif);
+    s.textContent=grants.sms?'已开启':'未开启'; s.classList.toggle('off',!grants.sms);
+  }
+  function srcLabel(s){return s==='n'?'通知':s==='s'?'短信':'手动'}
+  function renderHome(){
+    const exp=txs.filter(t=>t.type===0).reduce((a,b)=>a+b.amt,0);
+    const inc=txs.filter(t=>t.type===1).reduce((a,b)=>a+b.amt,0);
+    document.getElementById('sumExpense').textContent='¥ '+exp.toFixed(2);
+    document.getElementById('sumIncome').textContent=inc.toFixed(2);
+    document.getElementById('sumBalance').textContent=(inc-exp).toFixed(2);
+    const list=document.getElementById('txList');
+    if(!txs.length){
+      list.innerHTML='<div class="empty"><div class="big">📒</div><h3>还没有记录</h3><p>开启权限后,消费通知会自动入账;<br>也可以点右下角手动记一笔。</p><button class="btn primary" style="width:auto;padding:10px 24px" onclick="seed()">填充示例数据预览</button></div>';
+      return;
+    }
+    list.innerHTML=txs.map((t,i)=>`<div class="tx">
+      <div class="ic ${t.type===1?'inc':''}">${ICONS[t.cat]||'📦'}</div>
+      <div class="mid"><div class="name">${t.name}<span class="src ${t.src}">${srcLabel(t.src)}</span></div>
+      <div class="meta">${t.t} · ${t.cat}</div></div>
+      <div class="val ${t.type===1?'inc':''}">${t.type===1?'+':'-'}¥${t.amt.toFixed(2)}</div>
+    </div>`).join('');
+  }
+  function renderStats(){
+    const exp=txs.filter(t=>t.type===0).reduce((a,b)=>a+b.amt,0);
+    const inc=txs.filter(t=>t.type===1).reduce((a,b)=>a+b.amt,0);
+    document.getElementById('stExp').textContent='¥'+exp.toFixed(0);
+    document.getElementById('stInc').textContent='¥'+inc.toFixed(0);
+    const byCat={};
+    txs.filter(t=>t.type===0).forEach(t=>byCat[t.cat]=(byCat[t.cat]||0)+t.amt);
+    const entries=Object.entries(byCat).sort((a,b)=>b[1]-a[1]);
+    const max=Math.max(...entries.map(e=>e[1]),1);
+    document.getElementById('bars').innerHTML=entries.map(([c,v])=>`
+      <div class="bar-col"><div class="bar" style="height:${v/max*100}%;background:${COLORS[c]||'#2E7D6B'}"></div><div class="bl">${c}</div></div>`).join('');
+    document.getElementById('catList').innerHTML=entries.length?entries.map(([c,v])=>`
+      <div class="cat"><span class="cdot" style="background:${COLORS[c]||'#2E7D6B'}"></span><span class="cn">${c}</span><span class="cv">¥${v.toFixed(2)}</span></div>`).join(''):'<div style="color:var(--gray);font-size:12px">暂无支出数据</div>';
+  }
+  function clearData(){txs=[];renderHome();toast('已清除所有记账数据（演示）')}
+  function seed(){
+    txs=[
+      {name:"美团外卖",cat:"餐饮",amt:32.50,type:0,src:"n",t:"今天 12:24"},
+      {name:"京东商城",cat:"购物",amt:128.00,type:0,src:"s",t:"今天 09:10"},
+      {name:"滴滴出行",cat:"交通",amt:26.00,type:0,src:"n",t:"昨天 18:42"},
+      {name:"工资到账",cat:"收入",amt:5200.00,type:1,src:"s",t:"12月15日"},
+      {name:"瑞幸咖啡",cat:"餐饮",amt:19.90,type:0,src:"n",t:"12月14日"},
+      {name:"盒马鲜生",cat:"购物",amt:268.00,type:0,src:"m",t:"12月13日"}
+    ];renderHome();toast('示例数据已填充')}
+  function openModal(){document.getElementById('modal').classList.add('show')}
+  function closeModal(){document.getElementById('modal').classList.remove('show')}
+  function setType(t){curType=t;document.getElementById('segExp').classList.toggle('on',t===0);document.getElementById('segInc').classList.toggle('on',t===1)}
+  function saveTx(){
+    const a=parseFloat(document.getElementById('inAmount').value);
+    const m=document.getElementById('inMerchant').value.trim();
+    const c=document.getElementById('inCat').value;
+    if(!a||a<=0||!m){toast('请填写金额和商户');return}
+    txs.unshift({name:m,cat:curType===1?'收入':c,amt:a,type:curType,src:'m',t:'刚刚'});
+    document.getElementById('inAmount').value='';document.getElementById('inMerchant').value='';
+    closeModal();renderHome();toast('已手动记一笔');
+  }
+  let toastTimer;
+  function toast(msg){
+    const el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');
+    clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2200);
+  }
+  function resetDemo(){
+    grants={notif:false,sms:false};entered=false;
+    document.getElementById('permNotif').textContent='开启';document.getElementById('permNotif').classList.remove('done');
+    document.getElementById('permSms').textContent='开启';document.getElementById('permSms').classList.remove('done');
+    seed();
+    document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+    document.getElementById('p-onboard').classList.add('active');
+    document.getElementById('tabbar').style.display='none';
+    document.getElementById('fab').style.display='none';
+    toast('演示已重置');
+  }
+  seed();
+</script>
+</body>
+</html>
